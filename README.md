@@ -26,7 +26,7 @@
 | :--- | :--- | :--- |
 | **Loon (iOS / macOS)** | [`config/loon/loon_clash.conf`](./config/loon/loon_clash.conf) | 原生支持 DoH、自动优选策略组、全套精美矢量图标、权威上游规则库 |
 | **Shadowrocket (小火箭)** | [`config/shadowrocket/shadowrocket.conf`](./config/shadowrocket/shadowrocket.conf) | 1:1 移植 Loon 架构，原生 DOMAIN-SET 高效检索、全加密双轨 DoH 零回落泄露 |
-| **Clash / Mihomo** | [`config/paraspace_clash.ini`](./config/paraspace_clash.ini) + [`clash_rule_base.yaml`](./config/clash_rule_base.yaml) + [`clash_verge_icons.js`](./scripts/clash_verge_icons.js) | Subconverter 订阅转换模板，自动（⚡）/纯手动（🕹）双轨解耦（40 组 / Verge 精简 31 卡片），内置全功能 Fake-IP 白名单、NTP 对时与 Verge 图标/隐藏增强脚本 |
+| **Clash / Mihomo** | [`config/paraspace_clash.ini`](./config/paraspace_clash.ini) + [`clash_rule_base.yaml`](./config/clash_rule_base.yaml) + [`clash_server_submod.js`](./scripts/clash_server_submod.js) | Subconverter 订阅转换模板，自动（⚡）/纯手动（🕹）双轨解耦（40 组 / 顶层精简 31 卡片），服务端统一 `subMod` 注入图标/隐藏/超时，客户端零覆写脚本开箱即用 |
 
 ---
 
@@ -70,15 +70,16 @@
    ```text
    https://gh-proxy.com/https://raw.githubusercontent.com/LMuniverse/ApexApple_AE1/refs/heads/main/config/paraspace_clash.ini
    ```
-4. 点击生成订阅并在 Clash Verge Rev / Mihomo 中一键导入。
-5. **（强烈推荐 · Clash Verge Rev 用户）** 添加全局扩展脚本 [`scripts/clash_verge_icons.js`](./scripts/clash_verge_icons.js)：
+4. **（服务端订阅下发 · 单一维护源）** 在统一订阅下发系统 / 转换后端的脚本钩子中挂载 [`scripts/clash_server_submod.js`](./scripts/clash_server_submod.js)（`subMod` 入口）：
    ```text
-   https://gh-proxy.com/https://raw.githubusercontent.com/LMuniverse/ApexApple_AE1/main/scripts/clash_verge_icons.js
+   https://gh-proxy.com/https://raw.githubusercontent.com/LMuniverse/ApexApple_AE1/main/scripts/clash_server_submod.js
    ```
-   - 为全部 40 个 Clash 策略组注入高清 SVG / PNG 图标（内置 `U+FE0F` 双向归一化与旧版组名兼容）。
-   - 自动将底层 9 个 `url-test` 自动测速引擎组设为 `hidden: true`，让 Clash Verge 顶层界面始终保持 **31 张清爽卡片**（隐藏组在 `♻️ 自动选择`、`💬 AI&谷歌 (建议手动固定)`、`TikTok` 内依然 100% 可见、可点击并实时显示当前 `now` 节点与延迟，同时从根源杜绝误点开 `url-test` 卡片去按易失效的图钉）。
-   - 自动为 `url-test` 组补齐 `timeout: 8000`（8 秒），吸收 `unified-delay: true` 双次 HEAD 探测耗时，降低瞬时抖动误判。
-   - *(未使用扩展脚本的 Mihomo Party / FlClash 等客户端同样完整可用：9 个 `url-test` 组统一收纳在配置最底部，以醒目的 `自动 ⚡` 区分，且遵循 Mihomo 默认 `lazy: true`，未选中的地区零定时探测。)*
+   - **全端零配置开箱即用**：在服务端生成 YAML 时一次性完成增强，Clash Verge Rev / Mihomo Party / FlClash 等所有客户端直接导入订阅即可生效，**无需在客户端手动安装任何覆写或扩展脚本**。
+   - 为全部 40 个 Clash 策略组注入高清 SVG / PNG 图标（含 8 个旧版组名兼容、YAML `\Uxxxxxxxx`/`\uxxxx` 转义解码与 `U+FE0F` 双向归一化）。
+   - 自动为底层 9 个 `url-test` 自动测速引擎组注入 `hidden: true`，让所有 Clash / Mihomo 客户端顶层界面始终保持 **31 张清爽卡片**（隐藏组在 `♻️ 自动选择`、`💬 AI&谷歌 (建议手动固定)`、`TikTok` 内依然 100% 可见、可点击并实时显示当前 `now` 节点与延迟，同时从根源杜绝误点开 `url-test` 卡片去按易失效的图钉）。
+   - 自动为 `url-test` 组补齐 `timeout: 8000`（8 秒），吸收 `unified-delay: true` 双次 HEAD 探测耗时，降低瞬时抖动误判（不覆盖已有字段，保守 JS 语法兼容 Goja / QuickJS / Sublink 等嵌入式引擎）。
+   - *(纯 Subconverter 无 `subMod` 场景同样完整可用：9 个 `url-test` 组统一收纳在配置最底部，以醒目的 `自动 ⚡` 区分，且遵循 Mihomo 默认 `lazy: true`，未选中的地区零定时探测。)*
+5. 点击生成订阅并在任意 Clash / Mihomo 客户端中一键导入即可使用。
 
 #### 🧩 Clash 双轨架构设计（Option 1B）
 
@@ -128,7 +129,7 @@ graph TD
 ### 🎯 策略组清单与默认出站行为
 
 - **🚩 节点选择**：全局核心总控策略，默认首选 `♻️ 自动选择`，可自由切换到 `👋 手动切换` 或指定国家手动组（Clash 为 7 个 `xx手动 🕹`）。
-- **♻️ 自动选择**：Loon / Shadowrocket 为每 300 秒自动测速组；**Clash 升级为分国自动切换器（`select`）**，按顺序优先列出 7 个分国 `xx自动 ⚡` 组（`🇭🇰`～`🌏`），末尾提供 `⚡ 全局自动` 与 `⚡ 非港自动` 兜底（默认 `lazy: true` 仅探测当前选中组；搭配 `clash_verge_icons.js` 自动隐藏底层 9 个 `url-test` 卡片）。
+- **♻️ 自动选择**：Loon / Shadowrocket 为每 300 秒自动测速组；**Clash 升级为分国自动切换器（`select`）**，按顺序优先列出 7 个分国 `xx自动 ⚡` 组（`🇭🇰`～`🌏`），末尾提供 `⚡ 全局自动` 与 `⚡ 非港自动` 兜底（默认 `lazy: true` 仅探测当前选中组；由服务端 [`scripts/clash_server_submod.js`](./scripts/clash_server_submod.js) 统一为所有 Clash / Mihomo 客户端自动隐藏底层 9 个 `url-test` 卡片并补齐 `timeout: 8000`，客户端零覆写开箱即用）。
 - **👋 手动切换**：Loon / Shadowrocket 为二级折叠菜单，收纳各区域手动点选组；**Clash 为全局全节点直选组（`select`）**，自动置顶 `IEPL / IPLC / 专线 / 家宽 / 住宅 / 原生 / 独享 / 静态 / ISP` 节点，并与 7 个纯 `select` 区域组（`🇭🇰 香港手动 🕹` ～ `🌏 全球手动 🕹`）共同构成 0% 自动漂移手动轨。
 - **🍎 苹果服务**：默认直连（`DIRECT`）保证 App Store 与 iCloud 满速跑满宽带；遇到特定外区媒体时可切全区域手动节点。
 - **Ⓜ️ 微软服务**：默认直连保证 Teams / Office 下载秒开，支持切代理（Clash 已完整补齐含 `🇯🇵 日本手动 🕹` 在内的全部 7 个手动地区组）。
