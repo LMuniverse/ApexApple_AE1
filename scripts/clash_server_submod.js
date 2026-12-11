@@ -1,8 +1,4 @@
-// 修改节点列表 (保持原样)
-function filterNode(nodes, clientType) {
-    return nodes;
-}
-
+// 仅保留服务端订阅内容后处理（省略无操作的 filterNode，SublinkPro 会自动零报错跳过节点脚本往返）
 function decodeYamlName(raw) {
     if (!raw) {
         return '';
@@ -76,7 +72,7 @@ function decodeYamlName(raw) {
     return s.replace(/\s+#.*$/, '').trim();
 }
 
-// 修改订阅内容 (服务端自动为 Clash/Mihomo 策略组注入高清图标 + 隐藏内置 url-test 组并提升超时)
+// 修改订阅内容 (服务端自动为 Clash/Mihomo 策略组注入高清图标 + 精准隐藏 9 个内置 ⚡ url-test 引擎组并统一提升 url-test 超时)
 function subMod(input, clientType) {
     // 仅针对 Clash / Mihomo 配置进行增强
     if (!input || (!input.includes('proxy-groups:') && !input.includes('Proxy Group:'))) {
@@ -160,6 +156,24 @@ function subMod(input, clientType) {
         normalizedIconMapping[normalizeGroupName(iconKeys[k])] = iconMapping[iconKeys[k]];
     }
 
+    // 仅对 9 个内置自动测速引擎组注入 hidden: true，避免误隐藏后续自定义链式 url-test 分组
+    const hiddenAutoGroups = [
+        '⚡ 全局自动',
+        '⚡ 非港自动',
+        '🇭🇰 香港自动 ⚡',
+        '🇹🇼 台湾自动 ⚡',
+        '🇯🇵 日本自动 ⚡',
+        '🇰🇷 韩国自动 ⚡',
+        '🇸🇬 新加坡自动 ⚡',
+        '🇺🇸 美国自动 ⚡',
+        '🌏 全球自动 ⚡'
+    ];
+
+    const normalizedHiddenGroups = Object.create(null);
+    for (let h = 0; h < hiddenAutoGroups.length; h++) {
+        normalizedHiddenGroups[normalizeGroupName(hiddenAutoGroups[h])] = true;
+    }
+
     function hasGroupKey(linesArr, indent, keyName) {
         const indentedRe = new RegExp('^' + indent + keyName + '\\s*:');
         const firstLineRe = new RegExp('^\\s*-\\s*' + keyName + '\\s*:');
@@ -219,6 +233,33 @@ function subMod(input, clientType) {
         const nameLineRe = new RegExp('^' + keyIndent + 'name\\s*:\\s*(.+?)\\s*$');
         const typeLineRe = new RegExp('^' + keyIndent + 'type\\s*:\\s*(.+?)\\s*$');
 
+        // Pass 1: 解析该策略组的标准化名称与类型（兼容 name/type 任意先后顺序）
+        let normalizedName = '';
+        let groupType = '';
+        for (let j = 0; j < groupLines.length; j++) {
+            const gl = groupLines[j];
+            if (!normalizedName) {
+                const nameMatch = j === 0
+                    ? gl.match(/^\s*-\s*name\s*:\s*(.+?)\s*$/)
+                    : gl.match(nameLineRe);
+                if (nameMatch) {
+                    normalizedName = normalizeGroupName(decodeYamlName(nameMatch[1]));
+                }
+            }
+            if (!groupType) {
+                const typeMatch = j === 0
+                    ? gl.match(/^\s*-\s*type\s*:\s*(.+?)\s*$/)
+                    : gl.match(typeLineRe);
+                if (typeMatch) {
+                    groupType = decodeYamlName(typeMatch[1]).toLowerCase();
+                }
+            }
+        }
+
+        // Pass 2: 按原顺序输出并注入 icon（命中映射时）与 url-test 参数（仅 9 个内置 ⚡ 组隐藏，所有 url-test 统一 timeout: 8000）
+        const targetIcon = normalizedName ? normalizedIconMapping[normalizedName] : '';
+        const isUrlTest = groupType === 'url-test';
+        const shouldHide = isUrlTest && normalizedName !== '' && normalizedHiddenGroups[normalizedName] === true;
         let iconInserted = hasIcon;
         let urlTestHandled = false;
 
@@ -226,32 +267,26 @@ function subMod(input, clientType) {
             const gl = groupLines[j];
             result.push(gl);
 
-            if (!iconInserted) {
-                const nameMatch = j === 0
-                    ? gl.match(/^\s*-\s*name\s*:\s*(.+?)\s*$/)
-                    : gl.match(nameLineRe);
-                if (nameMatch) {
-                    const normalizedName = normalizeGroupName(decodeYamlName(nameMatch[1]));
-                    if (normalizedIconMapping[normalizedName]) {
-                        result.push(keyIndent + 'icon: "' + normalizedIconMapping[normalizedName] + '"');
-                        iconInserted = true;
-                    }
+            if (!iconInserted && targetIcon) {
+                const isNameLine = j === 0
+                    ? /^\s*-\s*name\s*:/.test(gl)
+                    : nameLineRe.test(gl);
+                if (isNameLine) {
+                    result.push(keyIndent + 'icon: "' + targetIcon + '"');
+                    iconInserted = true;
                 }
             }
 
-            if (!urlTestHandled) {
-                const typeMatch = j === 0
-                    ? gl.match(/^\s*-\s*type\s*:\s*(.+?)\s*$/)
-                    : gl.match(typeLineRe);
-                if (typeMatch) {
-                    const groupType = decodeYamlName(typeMatch[1]).toLowerCase();
-                    if (groupType === 'url-test') {
-                        if (!hasHidden) {
-                            result.push(keyIndent + 'hidden: true');
-                        }
-                        if (!hasTimeout) {
-                            result.push(keyIndent + 'timeout: 8000');
-                        }
+            if (!urlTestHandled && isUrlTest) {
+                const isTypeLine = j === 0
+                    ? /^\s*-\s*type\s*:/.test(gl)
+                    : typeLineRe.test(gl);
+                if (isTypeLine) {
+                    if (shouldHide && !hasHidden) {
+                        result.push(keyIndent + 'hidden: true');
+                    }
+                    if (!hasTimeout) {
+                        result.push(keyIndent + 'timeout: 8000');
                     }
                     urlTestHandled = true;
                 }
