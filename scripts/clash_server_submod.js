@@ -92,7 +92,8 @@ function subMod(input, clientType) {
         '🛑 广告拦截': iconSvgBase + 'AdBlock.svg',
 
         // 国外应用与流媒体
-        '💬 AI&谷歌 (建议手动固定)': iconSvgBase + 'OpenAI.svg',
+        '💬 AI&谷歌 (务必固定节点)': iconSvgBase + 'OpenAI.svg',
+        '💬 AI&谷歌 (建议手动固定)': iconSvgBase + 'OpenAI.svg', // 兼容旧版名称
         '💬 AI&谷歌': iconSvgBase + 'OpenAI.svg', // 兼容旧版名称
         'YouTube': iconSvgBase + 'YouTube.svg',
         'Telegram': iconSvgBase + 'Telegram.svg',
@@ -100,7 +101,8 @@ function subMod(input, clientType) {
         '🍎 苹果服务': iconSvgBase + 'Apple.svg',
         'Ⓜ️ 微软服务': iconSvgBase + 'Microsoft.svg',
         '国外流媒体': iconSvgBase + 'Netflix.svg',
-        'TikTok': iconSvgBase + 'TikTok.svg',
+        'TikTok (务必固定节点)': iconSvgBase + 'TikTok.svg',
+        'TikTok': iconSvgBase + 'TikTok.svg', // 兼容旧版名称
 
         // 用户专属定制图标 (PNG)
         'X': iconRepoBase + 'X.png',
