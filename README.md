@@ -92,6 +92,8 @@
 - **高风控业务精简防呆（第一场景高纯直塞）**：
   - `💬 AI&谷歌 (务必固定节点)` 与 `TikTok (务必固定节点)` 采用三段式排布：**首位 `⚡ 非港自动`**（照顾小白开箱即用并避免众人挤爆第一台家宽）→ **紧接服务端直塞 `<30 分` 非锁区高纯节点**（占位符 `__PURITY_UNDER30_NON_HK__`，严格按 **家宽 → 原生 → 其余 `<30 分`** 评分升序排列，供一键手动固定）→ **底部保留 6 个非港 `xx手动 🕹` + `👋 手动切换` + `🚩 节点选择` 逃生通道**；`⚡ 非港自动` 精准排除港/澳/中/俄节点同时保留 `CN2` / `大陆优化` / `🇨🇳 台湾`。
   - `clash_rule_base.yaml` 内置 `profile.store-selected: true`、`ntp` 对时以及 `keep-alive-idle: 15` / `keep-alive-interval: 15` 连接保活参数。
+- **境外 QUIC 精准阻断**：
+  - `paraspace_clash.ini` 在 `private` 直连规则之后、广告与业务分流之前插入 `AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,cn))),(NOT,((GEOIP,CN,no-resolve))))` → `REJECT`：强制境外/代理流量通过 Happy Eyeballs 快速回落至 HTTP/2 TCP（避免 QUIC-in-TCP 与 Hysteria2 QUIC-in-QUIC 双重拥塞控制竞争，且 `no-resolve` 不触发额外 DNS 解析），同时保留 `subhub*.tsmoe.com`、`private` 局域网/内网穿透以及 `GEOSITE,cn` / `GEOIP,CN` 原生国内 QUIC 流量。
 
 #### 🛡️ 高要求用户 2 步零漂移指南（Clash）
 
@@ -109,6 +111,7 @@
 graph TD
     A[所有设备网络出站流量] --> B{第一道防线: 直连与安全拦截}
     B -->|局域网 / 本地穿透| C[DIRECT 直连]
+    B -->|境外 QUIC UDP 443 · Clash| Q[REJECT 回落 HTTP/2]
     B -->|全网广告 / 跟踪器| D[🛑 广告拦截 REJECT]
     
     B --> E{第二道防线: 核心业务专属分流}
